@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>PW Goods In</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="PW Goods In">
+<meta name="application-name" content="PW Goods In">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f766e">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,Roboto,Arial,sans-serif;background:#f3f4f6;color:#111}
+.wrap{max-width:480px;margin:0 auto;padding:14px 14px 110px}
+h1{font-size:19px;margin:4px 0 2px}
+.hi{font-size:15px;color:#374151;margin-bottom:6px}
+.test{background:#fef3c7;border:2px solid #d97706;border-radius:10px;padding:8px 10px;font-size:14px;font-weight:600;margin:6px 0}
+.lbl{font-weight:600;font-size:14px;margin:14px 0 6px}
+.br{display:flex;gap:10px}
+.br button{flex:1;padding:14px 0;font-size:18px;font-weight:700;border:2px solid #9ca3af;border-radius:10px;background:#fff;color:#111}
+.br button.on{background:#0f766e;border-color:#0f766e;color:#fff}
+input.name,textarea{width:100%;padding:12px;font-size:16px;border:2px solid #9ca3af;border-radius:10px;font-family:inherit}
+textarea{height:64px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{position:relative;aspect-ratio:1/1;border:2px dashed #9ca3af;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#6b7280;font-size:15px;overflow:hidden}
+.tile .cam{font-size:30px;line-height:1}
+.tile.has{border:2px solid #16a34a}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tile .num{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:2px 7px;font-size:13px;z-index:2}
+.tile .x{position:absolute;right:6px;top:6px;width:34px;height:34px;border-radius:17px;border:0;background:rgba(220,38,38,.92);color:#fff;font-size:20px;font-weight:700;z-index:2}
+.tile.busy::after{content:'...';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.7);font-size:22px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e5e7eb;padding:12px 14px}
+.bar button{display:block;width:100%;max-width:452px;margin:0 auto;padding:16px;font-size:18px;font-weight:700;border:0;border-radius:12px;background:#16a34a;color:#fff}
+.bar button:disabled{background:#9ca3af}
+.msg{border-radius:12px;padding:14px;margin-top:14px;font-size:15px;line-height:1.4;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
+.ok{background:#dcfce7;border:2px solid #16a34a}
+.bad{background:#fee2e2;border:2px solid #dc2626}
+.warn{background:#ffedd5;border:2px solid #ea580c}
+.hint{font-size:13px;color:#6b7280;margin-top:6px}
+</style></head>
+<body><div class="wrap">
+<h1>Pin Wah - goods in (DO photos)</h1>
+<div class="hi">Take a photo of every page of the supplier's DO. One DO per send.</div>
+<div class="test" id="testBox" style="display:none">TEST system: photos go to the TEST sheet and TEST BlivAcc only.</div>
+<div class="lbl">Your name</div><input class="name" id="name" placeholder="Your name" autocomplete="name">
+<div class="lbl">Goods arrived at</div>
+<div class="br" id="brs"><button type="button" data-b="PW">PW</button><button type="button" data-b="BJ">BJ</button></div>
+<div class="lbl">Photos of the DO (tap a square to take a photo)</div>
+<div class="grid" id="grid"></div>
+<div class="hint">Tap a photo to take it again. Tap the red x to remove it.</div>
+<div class="lbl">Notes (if any)</div><textarea id="notes" placeholder="e.g. box damaged, 1 item missing"></textarea>
+<div id="out"></div>
+</div>
+<div class="bar"><button id="send" disabled>Choose PW or BJ</button></div>
+<input type="file" id="cam" accept="image/*" capture="environment" style="display:none">
+<script>
+// Goods-in DO photo page for receiving staff, served from GitHub Pages (like the PW Delivery page).
+// The photos are read and saved by n8n (WF34 send webhook -> WF9). Name and branch are remembered on the phone.
+// TEST = true while the system is being tested: n8n then writes only to the TEST sheet.
+var TEST = true;
+var URL_SEND = 'https://lecbry.app.n8n.cloud/webhook/pinwah-do-app-send';
+var N=8, photos=new Array(N).fill(null), branch='', cur=-1, sending=false;
+var grid=document.getElementById('grid'), cam=document.getElementById('cam'), sendBtn=document.getElementById('send'), out=document.getElementById('out'), nameEl=document.getElementById('name');
+if (TEST) document.getElementById('testBox').style.display='block';
+try{nameEl.value=localStorage.getItem('pwGiName')||''; branch=localStorage.getItem('pwGiBranch')||'';}catch(e){}
+function draw(){
+  grid.innerHTML='';
+  for(var i=0;i<N;i++){(function(i){
+    var t=document.createElement('div'); t.className='tile'+(photos[i]?' has':'');
+    if(photos[i]){var im=document.createElement('img'); im.src=photos[i]; t.appendChild(im);
+      var x=document.createElement('button'); x.className='x'; x.textContent='x'; x.addEventListener('click',function(e){e.stopPropagation(); photos[i]=null; draw();}); t.appendChild(x);
+      var n=document.createElement('div'); n.className='num'; n.textContent=i+1; t.appendChild(n);}
+    else{var c=document.createElement('div'); c.className='cam'; c.textContent='\uD83D\uDCF7'; var l=document.createElement('div'); l.textContent='page '+(i+1); t.appendChild(c); t.appendChild(l);}
+    t.addEventListener('click',function(){ if(sending) return; cur=i; cam.value=''; cam.click(); });
+    grid.appendChild(t);
+  })(i);}
+  upd();
+}
+function count(){return photos.filter(Boolean).length;}
+function marks(){document.querySelectorAll('#brs button').forEach(function(o){o.className=(o.getAttribute('data-b')===branch?'on':'');});}
+function upd(){
+  var c=count();
+  if(sending){sendBtn.disabled=true; sendBtn.textContent='Reading... keep this page open (about 30 s)'; return;}
+  if(!branch){sendBtn.disabled=true; sendBtn.textContent='Choose PW or BJ'; return;}
+  if(!c){sendBtn.disabled=true; sendBtn.textContent='Take at least 1 photo'; return;}
+  sendBtn.disabled=false; sendBtn.textContent='Send '+c+(c==1?' photo':' photos');
+}
+document.querySelectorAll('#brs button').forEach(function(b){b.addEventListener('click',function(){branch=b.getAttribute('data-b'); try{localStorage.setItem('pwGiBranch',branch);}catch(e){} marks(); upd();});});
+function shrink(file){return new Promise(function(res,rej){
+  var u=URL.createObjectURL(file), im=new Image();
+  im.onload=function(){var m=1600, w=im.naturalWidth, h=im.naturalHeight, s=Math.min(1,m/Math.max(w,h));
+    var c=document.createElement('canvas'); c.width=Math.round(w*s); c.height=Math.round(h*s);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg',0.85));};
+  im.onerror=function(){URL.revokeObjectURL(u); rej(new Error('Could not open the photo'));};
+  im.src=u;});}
+cam.addEventListener('change',function(){
+  var f=cam.files&&cam.files[0]; if(!f||cur<0) return; var i=cur;
+  grid.children[i].classList.add('busy');
+  shrink(f).then(function(d){photos[i]=d; draw();}).catch(function(e){draw(); alertBox('bad','Photo '+(i+1)+': '+e.message);});
+});
+function alertBox(cls,txt){out.innerHTML=''; var d=document.createElement('div'); d.className='msg '+cls; d.textContent=txt; out.appendChild(d); d.scrollIntoView({behavior:'smooth'});}
+sendBtn.addEventListener('click',function(){
+  if(sendBtn.disabled) return;
+  var name=(nameEl.value||'').trim();
+  if(!name){alertBox('bad','Please type your name first.'); nameEl.focus(); return;}
+  try{localStorage.setItem('pwGiName',name);}catch(e){}
+  sending=true; upd(); out.innerHTML='';
+  var body=JSON.stringify({name:name, branch:branch, kind:'DO (goods delivered)', test:TEST, notes:(document.getElementById('notes').value||'').trim(), photos:photos.filter(Boolean)});
+  fetch(URL_SEND,{method:'POST',headers:{'Content-Type':'application/json'},body:body})
+   .then(function(r){return r.json();})
+   .then(function(j){sending=false;
+     if(j&&j.ok&&j.level==='check'){alertBox('warn','CHECK - take the photo again\n'+(j.message||'')); upd();}
+     else if(j&&j.ok){alertBox('ok','SAVED\n'+(j.message||'')); photos=new Array(N).fill(null); document.getElementById('notes').value=''; draw();}
+     else{alertBox('bad','NOT saved\n'+((j&&j.message)||'Please try again.')); upd();}})
+   .catch(function(e){sending=false; upd(); alertBox('bad','NOT saved: no connection or the photos are too big. Please try again.\n('+e.message+')');});
+});
+marks(); draw();
+</script></body></html>
