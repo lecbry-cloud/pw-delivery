@@ -58,8 +58,8 @@ textarea{height:64px}
 <script>
 // Goods-in DO photo page for receiving staff, served from GitHub Pages (like the PW Delivery page).
 // The photos are read and saved by n8n (WF34 send webhook -> WF9). Name and branch are remembered on the phone.
-// TEST = true while the system is being tested: n8n then writes only to the TEST sheet.
-var TEST = true;
+// TEST = true shows a yellow TEST banner. Since 26 Dec the sheet is real (Pin Wah - Goods received); only the BlivAcc import is still on TEST.
+var TEST = false;
 var URL_SEND = 'https://lecbry.app.n8n.cloud/webhook/pinwah-do-app-send';
 var N=8, photos=new Array(N).fill(null), branch='', cur=-1, sending=false;
 var grid=document.getElementById('grid'), cam=document.getElementById('cam'), sendBtn=document.getElementById('send'), out=document.getElementById('out'), nameEl=document.getElementById('name');
