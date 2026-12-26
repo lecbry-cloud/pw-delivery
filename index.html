@@ -37,6 +37,15 @@ input.name{width:100%;padding:12px;font-size:16px;border:2px solid #9ca3af;borde
 .bad{background:#fee2e2;border:2px solid #dc2626}
 .hint{font-size:13px;color:#6b7280;margin-top:6px}
 .dead{padding:24px;font-size:18px}
+.today{margin-top:22px;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px}
+.today h2{font-size:16px;margin:0 0 2px}
+.today .sub{font-size:13px;color:#6b7280;margin-bottom:6px}
+.today .row{display:flex;gap:10px;padding:9px 0;border-top:1px solid #f1f5f9}
+.today .row:first-of-type{border-top:0}
+.today .t{flex:0 0 66px;font-size:13px;color:#374151;padding-top:2px}
+.today .b{font-weight:700;font-size:15px;word-break:break-all}
+.today .c{font-size:13px;color:#4b5563;margin-top:1px}
+.today .none{font-size:14px;color:#6b7280;padding:6px 0}
 </style></head>
 <body><div class="wrap" id="app">
 <h1>Pin Wah - delivery trip photos</h1>
@@ -48,6 +57,7 @@ input.name{width:100%;padding:12px;font-size:16px;border:2px solid #9ca3af;borde
 <div class="grid" id="grid"></div>
 <div class="hint">Tap a photo to take it again. Tap the red x to remove it.</div>
 <div id="out"></div>
+<div class="today" id="today" style="display:none"></div>
 </div>
 <div class="bar" id="bar"><button id="send" disabled>Choose PW or BJ</button></div>
 <input type="file" id="cam" accept="image/*" capture="environment" style="display:none">
@@ -77,10 +87,30 @@ function dead(){
   document.getElementById('bar').style.display='none';
   document.getElementById('app').innerHTML='<div class="dead"><h2>This link does not work any more</h2><p>Ask the office for your new link.</p></div>';
 }
+// Today's bills this driver has photographed (sent back by n8n with the name, and again after each send).
+var todayBox=document.getElementById('today');
+function showToday(list){
+  if(!Array.isArray(list)) return;
+  todayBox.innerHTML='';
+  var h=document.createElement('h2'); h.textContent='Your deliveries today ('+list.length+(list.length==1?' bill)':' bills)');
+  var sub=document.createElement('div'); sub.className='sub'; sub.textContent='Bills you have photographed today. Newest on top.';
+  todayBox.appendChild(h); todayBox.appendChild(sub);
+  if(!list.length){var n=document.createElement('div'); n.className='none'; n.textContent='No bills sent yet today.'; todayBox.appendChild(n);}
+  list.forEach(function(x){
+    var r=document.createElement('div'); r.className='row';
+    var t=document.createElement('div'); t.className='t'; t.textContent=x.time||'';
+    var m=document.createElement('div');
+    var b=document.createElement('div'); b.className='b'; b.textContent=x.bill||'';
+    var c=document.createElement('div'); c.className='c'; c.textContent=x.cust||'';
+    m.appendChild(b); if(x.cust) m.appendChild(c);
+    r.appendChild(t); r.appendChild(m); todayBox.appendChild(r);
+  });
+  todayBox.style.display='block';
+}
 showWho();
 if (KEY) {
   fetch(URL_WHO + '?key=' + encodeURIComponent(KEY)).then(function(r){return r.json();}).then(function(j){
-    if (j && j.ok) { WHO = j.name || ''; showWho(); } else if (j && j.ok === false) dead();
+    if (j && j.ok) { WHO = j.name || ''; showWho(); showToday(j.today); } else if (j && j.ok === false) dead();
   }).catch(function(){ showWho(); });
 }
 function draw(){
@@ -127,6 +157,7 @@ sendBtn.addEventListener('click',function(){
   fetch(URL_SEND,{method:'POST',headers:{'Content-Type':'application/json'},body:body})
    .then(function(r){return r.json();})
    .then(function(j){sending=false;
+     if(j) showToday(j.today);
      if(j&&j.ok){alertBox('ok','SAVED\n'+(j.message||'')); photos=new Array(N).fill(null); branch=''; document.querySelectorAll('.br button').forEach(function(o){o.className='';}); draw();}
      else{alertBox('bad','NOT saved\n'+((j&&j.message)||'Please try again.')); upd();}})
    .catch(function(e){sending=false; upd(); alertBox('bad','NOT saved: no connection or the photos are too big. Please try again.\n('+e.message+')');});
